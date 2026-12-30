@@ -53,11 +53,11 @@ export function ApkBuilderCard() {
 
   const handleDownloadCapacitor = () => {
     downloadTextFile(
-      'capacitor.config.ts',
+      'capacitor.config.json',
       generateCapacitorConfig(options),
-      'text/typescript;charset=utf-8',
+      'application/json;charset=utf-8',
     );
-    showFeedback('ดาวน์โหลด capacitor.config.ts แล้ว');
+    showFeedback('ดาวน์โหลด capacitor.config.json แล้ว');
   };
 
   const toggleOption = (key: 'asHomeLauncher' | 'keepScreenOn' | 'landscapeLock') => {
@@ -174,7 +174,7 @@ export function ApkBuilderCard() {
           className="min-h-[46px] px-3.5 rounded-lg bg-[#1B2025] border border-white/10 text-xs font-medium text-[#ECEEF0] hover:border-white/25 flex items-center justify-center gap-2 cursor-pointer"
         >
           <Smartphone className="w-4 h-4 tac-accent-text shrink-0" />
-          ดาวน์โหลด capacitor.config.ts
+          ดาวน์โหลด capacitor.config.json
         </button>
       </div>
 

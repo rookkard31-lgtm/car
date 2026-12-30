@@ -22,21 +22,23 @@ test('validates and sanitizes Android package IDs', () => {
   assert.equal(sanitizePackageId('bad'), DEFAULT_APK_OPTIONS.appId);
 });
 
-test('generates valid Capacitor config with escaped appName', () => {
+test('generates valid Capacitor JSON config', () => {
   const output = generateCapacitorConfig({
     ...DEFAULT_APK_OPTIONS,
     appId: 'com.thai.vanguard',
     appName: "Driver's HUD",
   });
+  const parsed = JSON.parse(output);
 
-  assert.match(output, /appId: 'com\.thai\.vanguard'/);
-  assert.match(output, /appName: 'Driver\\'s HUD'/);
-  assert.match(output, /webDir: 'dist'/);
-  assert.match(output, /androidScheme: 'https'/);
+  assert.equal(parsed.appId, 'com.thai.vanguard');
+  assert.equal(parsed.appName, "Driver's HUD");
+  assert.equal(parsed.webDir, 'dist');
+  assert.equal(parsed.server.androidScheme, 'https');
 });
 
 test('build command includes patch script only when native launcher tweaks enabled', () => {
   const withPatch = generateApkBuildCommand(DEFAULT_APK_OPTIONS);
+  assert.ok(withPatch.includes('@capacitor/cli@7'));
   assert.ok(withPatch.includes('node scripts/patch-android-launcher.mjs'));
   assert.ok(withPatch.includes('./gradlew assembleDebug'));
 
@@ -71,6 +73,8 @@ test('generates GitHub workflow YAML and safe APK filename', () => {
     ...DEFAULT_APK_OPTIONS,
     appName: 'Vanguard Pro!',
   });
+  assert.ok(yml.includes('ubuntu-24.04'));
+  assert.ok(yml.includes('@capacitor/cli@7'));
   assert.ok(yml.includes('Vanguard-Pro-debug.apk'));
   assert.ok(yml.includes('actions/upload-artifact@v4'));
   assert.equal(getSuggestedApkFilename('Vanguard Pro!'), 'Vanguard-Pro-debug.apk');

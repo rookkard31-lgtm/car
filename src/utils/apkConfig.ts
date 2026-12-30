@@ -35,26 +35,28 @@ export function isValidPackageId(raw: string): boolean {
 
 export function generateCapacitorConfig(options: ApkPackageOptions): string {
   const safeId = sanitizePackageId(options.appId);
-  const safeName = (options.appName.trim() || DEFAULT_APK_OPTIONS.appName).replace(/'/g, "\\'");
+  const safeName = options.appName.trim() || DEFAULT_APK_OPTIONS.appName;
 
-  return `const config = {
-  appId: '${safeId}',
-  appName: '${safeName}',
-  webDir: 'dist',
-  backgroundColor: '#0B0D0F',
-  server: {
-    androidScheme: 'https',
-    cleartext: false,
-  },
-  android: {
-    backgroundColor: '#0B0D0F',
-    allowMixedContent: false,
-    captureInput: true,
-    webContentsDebuggingEnabled: false,
-  },
-};
-
-export default config;
+  return `${JSON.stringify(
+    {
+      appId: safeId,
+      appName: safeName,
+      webDir: 'dist',
+      backgroundColor: '#0B0D0F',
+      server: {
+        androidScheme: 'https',
+        cleartext: false,
+      },
+      android: {
+        backgroundColor: '#0B0D0F',
+        allowMixedContent: false,
+        captureInput: true,
+        webContentsDebuggingEnabled: false,
+      },
+    },
+    null,
+    2,
+  )}
 `;
 }
 
@@ -62,7 +64,7 @@ export function generateApkBuildCommand(options: ApkPackageOptions): string {
   const steps = [
     'npm install --legacy-peer-deps',
     'npm run build',
-    'npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android',
+    'npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7',
     'npx cap add android',
   ];
   if (options.asHomeLauncher || options.keepScreenOn || options.landscapeLock) {
@@ -113,7 +115,7 @@ on:
 
 jobs:
   build-apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -123,17 +125,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK & licenses
+        shell: bash
+        run: |
+          SDK_DIR="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=\$SDK_DIR" >> "\$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=\$SDK_DIR" >> "\$GITHUB_ENV"
+          if [ -x "\$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "\$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
       - run: npm install --legacy-peer-deps
       - run: npm run build
-      - run: |
-          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+      - shell: bash
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           rm -rf android
           npx cap add android
           ${options.asHomeLauncher || options.keepScreenOn || options.landscapeLock ? 'node scripts/patch-android-launcher.mjs' : '# skip launcher patch'}
           npx cap sync android
       - working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk ${safeName}-debug.apk
       - uses: actions/upload-artifact@v4
         with:

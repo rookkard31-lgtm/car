@@ -31,7 +31,7 @@ for (const perm of permissions) {
 // 2. Lock activity to sensorLandscape & allow registering as Android Home Launcher
 if (!manifest.includes('android:screenOrientation=')) {
   manifest = manifest.replace(
-    /<activity([^>]*?)android:name="\.MainActivity"/,
+    /<activity([\s\S]*?)android:name="\.MainActivity"/,
     '<activity$1android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"',
   );
 }

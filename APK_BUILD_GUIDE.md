@@ -18,9 +18,9 @@
 ต้องมี Node.js 20+, Java 21 และ Android SDK:
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run build
-npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 npx cap add android
 node scripts/patch-android-launcher.mjs
 npx cap sync android
