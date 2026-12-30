@@ -10,6 +10,7 @@ import {
   Settings,
   SlidersHorizontal,
   Smartphone,
+  Usb,
 } from 'lucide-react';
 import type {AppIconKey} from '../types/launcher';
 
@@ -21,6 +22,8 @@ interface AppIconProps {
 
 export function AppIcon({icon, className = 'w-7 h-7', strokeWidth = 1.75}: AppIconProps) {
   switch (icon) {
+    case 'usb':
+      return <Usb className={className} strokeWidth={strokeWidth} />;
     case 'carplay':
       return <Smartphone className={className} strokeWidth={strokeWidth} />;
     case 'maps':

@@ -98,6 +98,8 @@ test('expands inset, logical properties, translate/scale, and unwraps :where()/:
   assert.ok(out.includes('padding-left: 20px'));
   assert.ok(out.includes('transform: scale(.98)'));
   assert.ok(out.includes('transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0))'));
+  assert.equal(/(^|[{;\s])scale\s*:/.test(out), false);
+  assert.equal(/(^|[{;\s])translate\s*:/.test(out), false);
   assert.ok(out.includes('.space-y-4 > :not(:last-child)'));
   assert.ok(out.includes('input[type="button"], input[type="reset"], input[type="submit"]'));
   assert.ok(out.includes('.group:hover .group-hover\\:text-amber'));

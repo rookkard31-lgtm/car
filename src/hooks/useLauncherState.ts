@@ -44,7 +44,11 @@ function loadAndUpgradeApps(): LauncherApp[] {
   );
   for (const defApp of DEFAULT_APPS) {
     if (!upgraded.some((a) => a.id === defApp.id)) {
-      upgraded.push(defApp);
+      if (defApp.id === 'usb-music') {
+        upgraded.unshift(defApp);
+      } else {
+        upgraded.push(defApp);
+      }
     }
   }
   return upgraded;

@@ -31,15 +31,15 @@ export function DimmerView({
   const effectivePct = Math.max(0, 100 - dimmer.dimLevel);
 
   return (
-    <div className="h-full max-w-[1440px] mx-auto px-4 py-4 lg:px-6 lg:py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 overflow-y-auto lg:overflow-hidden">
+    <div className="h-full max-w-[1440px] mx-auto px-5 py-5 lg:px-7 lg:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto">
       {/* LEFT: Main Hardware-Independent Dimmer Engine */}
       <div className="lg:col-span-7 flex flex-col gap-5">
-        <div className="bg-[#14181B] border border-white/[0.08] rounded-xl p-6 space-y-6">
+        <div className="bg-[#14181B] border border-white/[0.08] rounded-2xl p-6 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#ECEEF0]">ลดแสงหน้าจอระดับลึก (Extra Dim)</h2>
-              <p className="text-xs text-[#939CA5] mt-1 leading-relaxed">
-                ช่วยกดความสว่างหน้าจอแอนดรอยให้มืดลงกว่าค่าต่ำสุดของเครื่องได้ถึง 88% เพื่อไม่ให้แสบตาเวลากลางคืน
+              <h2 className="text-xl font-bold text-[#ECEEF0]">ลดแสงหน้าจอระดับลึก</h2>
+              <p className="text-sm text-[#A5AEB7] mt-1.5 leading-relaxed">
+                ช่วยกดความสว่างหน้าจอให้มืดลงได้ถึง 88% เพื่อไม่ให้แสบตาเวลากลางคืน
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -69,7 +69,7 @@ export function DimmerView({
           </div>
 
           {/* Preset Quick Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {DIMMER_PRESETS.map((preset) => {
               const active = dimmer.dimLevel === preset.level && dimmer.tint === preset.tint;
               return (
@@ -77,36 +77,36 @@ export function DimmerView({
                   key={preset.id}
                   type="button"
                   onClick={() => onUpdateDimmer({dimLevel: preset.level, tint: preset.tint})}
-                  className={`min-h-[52px] px-2 rounded-lg border text-xs font-medium flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  className={`min-h-[60px] px-3 rounded-xl border text-sm font-semibold flex flex-col items-center justify-center space-y-0.5 transition-colors cursor-pointer ${
                     active
                       ? 'tac-accent-soft-bg tac-accent-border tac-accent-text'
-                      : 'bg-[#1B2025] border-white/[0.06] text-[#939CA5] hover:text-[#ECEEF0]'
+                      : 'bg-[#1B2025] border-white/[0.08] text-[#A5AEB7] hover:text-[#ECEEF0]'
                   }`}
                 >
                   <span>{preset.label}</span>
-                  <span className="font-mono text-[10px] opacity-80 tabular-nums">{100 - preset.level}%</span>
+                  <span className="font-mono text-xs opacity-80 tabular-nums">{100 - preset.level}%</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button
               type="button"
               onClick={() => onUpdateDimmer({stealthActive: true})}
-              className="flex-1 min-w-[200px] min-h-[54px] px-5 rounded-lg bg-[#0B0D0F] border border-white/15 text-sm font-semibold text-[#ECEEF0] hover:border-white/30 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[60px] px-5 rounded-xl bg-[#0B0D0F] border border-white/15 text-base font-semibold text-[#ECEEF0] hover:border-white/30 flex items-center justify-center space-x-2 transition-colors cursor-pointer"
             >
-              <Moon className="w-4 h-4 tac-accent-text" />
-              พักจอดำสนิท (แสดงแค่นาฬิกาจางๆ)
+              <Moon className="w-5 h-5 tac-accent-text" />
+              <span>พักจอดำสนิท</span>
             </button>
 
             <button
               type="button"
               onClick={() => onUpdateDimmer({dimLevel: 0, tint: 'neutral'})}
-              className="min-h-[54px] px-5 rounded-lg bg-[#1B2025] border border-white/10 text-sm font-medium text-[#ECEEF0] hover:border-white/25 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[60px] px-5 rounded-xl bg-[#1B2025] border border-white/15 text-base font-semibold text-[#ECEEF0] hover:border-white/30 flex items-center justify-center space-x-2 transition-colors cursor-pointer"
             >
-              <Sun className="w-4 h-4" />
-              คืนแสงปกติ
+              <Sun className="w-5 h-5" />
+              <span>คืนแสงปกติ</span>
             </button>
           </div>
         </div>

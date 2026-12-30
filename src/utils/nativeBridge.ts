@@ -10,6 +10,34 @@ export interface NativeCapabilities {
   globalEqSupported: boolean;
   eqBandsCount: number;
   systemVolumePercent: number;
+  storagePermissionGranted?: boolean;
+}
+
+export interface NativeScannedTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  folder: string;
+  path: string;
+  uri: string;
+  durationMs: number;
+  sizeBytes: number;
+  source: 'usb' | 'sd' | 'internal';
+}
+
+export interface NativeMusicScanResult {
+  permissionGranted: boolean;
+  usbMounts: string[];
+  tracks: NativeScannedTrack[];
+}
+
+export interface NativePlaybackState {
+  isPlaying: boolean;
+  isCompleted: boolean;
+  positionSec: number;
+  durationSec: number;
+  currentPath: string;
 }
 
 export interface InstalledAndroidApp {
@@ -53,6 +81,15 @@ interface VanguardNativePluginApi {
   openDefaultLauncherSettings(): Promise<{opened: boolean}>;
   openAudioEffectPanel(): Promise<{opened: boolean}>;
   openSystemSettings(): Promise<{opened: boolean}>;
+  requestStoragePermission(): Promise<{granted: boolean}>;
+  scanDeviceMusic(): Promise<NativeMusicScanResult>;
+  playNativeAudio(opts: {uri: string; volume?: number}): Promise<{started: boolean; durationSec: number}>;
+  pauseNativeAudio(): Promise<{paused: boolean}>;
+  resumeNativeAudio(): Promise<{resumed: boolean}>;
+  seekNativeAudio(opts: {positionSec: number}): Promise<{seeked: boolean}>;
+  stopNativeAudio(): Promise<{stopped: boolean}>;
+  setNativeAudioVolume(opts: {volume: number}): Promise<{updated: boolean}>;
+  getNativePlaybackState(): Promise<NativePlaybackState>;
 }
 
 declare global {
@@ -76,6 +113,7 @@ export const WEB_FALLBACK_CAPABILITIES: NativeCapabilities = {
   globalEqSupported: false,
   eqBandsCount: 0,
   systemVolumePercent: 65,
+  storagePermissionGranted: false,
 };
 
 function getPlugin(): VanguardNativePluginApi | null {
@@ -246,5 +284,112 @@ export async function openSystemSettings(): Promise<boolean> {
     return Boolean(res?.opened);
   } catch {
     return false;
+  }
+}
+
+export async function requestStoragePermission(): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.requestStoragePermission();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function scanNativeDeviceMusic(): Promise<NativeMusicScanResult> {
+  const plugin = getPlugin();
+  if (!plugin) {
+    return {permissionGranted: false, usbMounts: [], tracks: []};
+  }
+  try {
+    const res = await plugin.scanDeviceMusic();
+    return {
+      permissionGranted: Boolean(res?.permissionGranted),
+      usbMounts: Array.isArray(res?.usbMounts) ? res.usbMounts : [],
+      tracks: Array.isArray(res?.tracks) ? res.tracks : [],
+    };
+  } catch {
+    return {permissionGranted: false, usbMounts: [], tracks: []};
+  }
+}
+
+export async function playNativeAudio(
+  uri: string,
+  volume?: number,
+): Promise<{started: boolean; durationSec: number}> {
+  const plugin = getPlugin();
+  if (!plugin) return {started: false, durationSec: 0};
+  try {
+    const res = await plugin.playNativeAudio({uri, volume});
+    return {started: Boolean(res?.started), durationSec: Number(res?.durationSec) || 0};
+  } catch {
+    return {started: false, durationSec: 0};
+  }
+}
+
+export async function pauseNativeAudio(): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.pauseNativeAudio();
+    return Boolean(res?.paused);
+  } catch {
+    return false;
+  }
+}
+
+export async function resumeNativeAudio(): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.resumeNativeAudio();
+    return Boolean(res?.resumed);
+  } catch {
+    return false;
+  }
+}
+
+export async function seekNativeAudio(positionSec: number): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.seekNativeAudio({positionSec});
+    return Boolean(res?.seeked);
+  } catch {
+    return false;
+  }
+}
+
+export async function stopNativeAudio(): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.stopNativeAudio();
+    return Boolean(res?.stopped);
+  } catch {
+    return false;
+  }
+}
+
+export async function setNativeAudioVolume(volume: number): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    const res = await plugin.setNativeAudioVolume({volume});
+    return Boolean(res?.updated);
+  } catch {
+    return false;
+  }
+}
+
+export async function getNativePlaybackState(): Promise<NativePlaybackState | null> {
+  const plugin = getPlugin();
+  if (!plugin) return null;
+  try {
+    return await plugin.getNativePlaybackState();
+  } catch {
+    return null;
   }
 }

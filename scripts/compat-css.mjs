@@ -440,14 +440,15 @@ export function expandModernProperties(css) {
     (_m, prefix, val) => `${prefix}margin-top: ${val.trim()}; margin-bottom: ${val.trim()}`,
   );
 
-  // Provide transform fallback before individual translate / scale properties (Chrome < 104)
+  // Replace individual translate / scale properties with -webkit-transform / transform (Chrome < 104)
+  // Replacing instead of keeping both prevents modern browsers from double-applying transforms.
   result = result.replace(
     /(^|[{;\s])translate\s*:\s*var\(--tw-translate-x\)\s+var\(--tw-translate-y\)(?=[;}])/g,
-    '$1-webkit-transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)); transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)); translate: var(--tw-translate-x) var(--tw-translate-y)',
+    '$1-webkit-transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)); transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0))',
   );
   result = result.replace(
     /(^|[{;\s])scale\s*:\s*([0-9.]+)(?=[;}])/g,
-    '$1-webkit-transform: scale($2); transform: scale($2); scale: $2',
+    '$1-webkit-transform: scale($2); transform: scale($2)',
   );
 
   // Unwrap :where() and :is() selectors (Chrome < 88)

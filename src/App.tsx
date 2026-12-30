@@ -4,6 +4,7 @@
  */
 
 import {
+  Disc3,
   Home,
   Map as MapIcon,
   Maximize2,
@@ -21,10 +22,12 @@ import {BrowserView} from './components/BrowserView';
 import {DimmerOverlay} from './components/DimmerOverlay';
 import {DimmerView} from './components/DimmerView';
 import {HomeView} from './components/HomeView';
+import {MusicPlayerView} from './components/MusicPlayerView';
 import {OfflineMapView} from './components/OfflineMapView';
 import {OfflineIndicator} from './components/PWAControls';
 import {YouTubeView} from './components/YouTubeView';
 import {useLauncherState} from './hooks/useLauncherState';
+import {useUsbMusicPlayer} from './hooks/useUsbMusicPlayer';
 import type {LauncherApp, ViewId} from './types/launcher';
 import {audioEngine} from './utils/audioEngine';
 import {
@@ -43,10 +46,10 @@ import {
 
 const NAV_ITEMS: Array<{id: ViewId; label: string; icon: typeof Home}> = [
   {id: 'home', label: 'หน้าหลัก', icon: Home},
+  {id: 'music', label: 'เพลง USB', icon: Disc3},
   {id: 'map', label: 'แผนที่', icon: MapIcon},
   {id: 'audio', label: 'ปรับเสียง', icon: SlidersHorizontal},
-  {id: 'dimmer', label: 'แสงจอ', icon: Moon},
-  {id: 'apps', label: 'จัดการแอป', icon: Settings},
+  {id: 'apps', label: 'ตั้งค่า', icon: Settings},
 ];
 
 export default function App() {
@@ -84,6 +87,7 @@ export default function App() {
   const [audioOnlyMode, setAudioOnlyMode] = useState<boolean>(false);
   const [nativeCaps, setNativeCaps] = useState<NativeCapabilities>(WEB_FALLBACK_CAPABILITIES);
   const [overlayEnabled, setOverlayEnabled] = useState<boolean>(true);
+  const music = useUsbMusicPlayer(audio, nativeCaps.isNative);
 
   const refreshNativeCapabilities = () => {
     void getNativeCapabilities().then((caps) => {
@@ -187,18 +191,18 @@ export default function App() {
   return (
     <div className="h-screen w-full bg-[#0B0D0F] text-[#ECEEF0] flex flex-col overflow-hidden">
       {/* Top 3-Zone Header Contract: Brand · Single-line Nav · Quick Dimmer Action */}
-      <header className="h-16 shrink-0 border-b border-white/[0.08] bg-[#0B0D0F]/95 px-4 lg:px-6 flex items-center justify-between gap-8">
+      <header className="h-16 xl:h-20 shrink-0 border-b border-white/[0.08] bg-[#0B0D0F]/95 px-5 lg:px-7 flex items-center justify-between space-x-4 lg:space-x-8">
         {/* Zone 1: Single clean wordmark */}
         <button
           type="button"
           onClick={() => setActiveView('home')}
-          className="font-display text-2xl font-bold tracking-[0.06em] text-[#ECEEF0] whitespace-nowrap shrink-0 cursor-pointer"
+          className="font-display text-3xl font-bold tracking-[0.06em] text-[#ECEEF0] whitespace-nowrap shrink-0 cursor-pointer"
         >
           VANGUARD
         </button>
 
-        {/* Zone 2: 5 concise single-line navigation links (desktop/landscape head units) */}
-        <nav aria-label="เมนูหลัก" className="hidden lg:flex items-center gap-7">
+        {/* Zone 2: 5 concise single-line navigation links (landscape car head units) */}
+        <nav aria-label="เมนูหลัก" className="hidden md:flex items-center space-x-5 lg:space-x-8">
           {NAV_ITEMS.map((item) => {
             const active = activeView === item.id;
             return (
@@ -206,15 +210,15 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveView(item.id)}
-                className={`relative min-h-[44px] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active ? 'text-[#ECEEF0]' : 'text-[#939CA5] hover:text-[#ECEEF0]'
+                className={`relative min-h-[52px] px-1 text-base lg:text-lg font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active ? 'text-[#ECEEF0]' : 'text-[#A5AEB7] hover:text-[#ECEEF0]'
                 }`}
               >
                 {item.label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-0 left-0 right-0 h-[2px] tac-accent-bg"
+                    className="absolute bottom-0 left-0 right-0 h-[3px] tac-accent-bg"
                   />
                 )}
               </button>
@@ -227,33 +231,65 @@ export default function App() {
           <button
             type="button"
             onClick={handleToggleNightQuick}
-            className={`min-h-[44px] px-4 rounded-lg border text-xs font-medium flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[50px] px-4 lg:px-5 rounded-xl border text-sm lg:text-base font-semibold flex items-center space-x-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               dimmer.dimLevel >= 40
                 ? 'tac-accent-soft-bg tac-accent-border tac-accent-text'
-                : 'bg-[#14181B] border-white/10 text-[#ECEEF0] hover:border-white/25'
+                : 'bg-[#14181B] border-white/15 text-[#ECEEF0] hover:border-white/30'
             }`}
           >
-            {dimmer.dimLevel >= 40 ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 tac-accent-text" />}
+            {dimmer.dimLevel >= 40 ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5 tac-accent-text" />}
             <span className="font-mono tabular-nums">แสง {effectiveBrightness}%</span>
           </button>
         </div>
       </header>
 
       {/* Main Viewport */}
-      <main className="flex-1 min-h-0 overflow-hidden pb-16 lg:pb-0">
+      <main className="flex-1 min-h-0 overflow-hidden pb-[74px] md:pb-0">
         {activeView === 'home' && (
           <HomeView
             apps={apps}
             dimmer={dimmer}
             audio={audio}
             gps={gps}
-            isTestTonePlaying={isTestTonePlaying}
+            currentTrack={music.currentTrack}
+            isMusicPlaying={music.isPlaying}
+            trackCount={music.tracks.length}
+            onToggleMusicPlay={() => void music.togglePlayPause()}
+            onPrevTrack={music.handlePrev}
+            onNextTrack={music.handleNext}
             onNavigate={setActiveView}
             onLaunchApp={handleLaunchApp}
             onUpdateDimmer={(patch) => setDimmer((prev) => ({...prev, ...patch}))}
             onUpdateAudio={(patch) => setAudio((prev) => ({...prev, ...patch}))}
-            onToggleTestTone={handleToggleTestTone}
             onRequestGps={() => requestGps()}
+          />
+        )}
+
+        {activeView === 'music' && (
+          <MusicPlayerView
+            tracks={music.tracks}
+            currentTrack={music.currentTrack}
+            currentIndex={music.currentIndex}
+            isPlaying={music.isPlaying}
+            currentTime={music.currentTime}
+            duration={music.duration}
+            shuffle={music.shuffle}
+            repeat={music.repeat}
+            isScanning={music.isScanning}
+            isNative={nativeCaps.isNative}
+            usbMounts={music.usbMounts}
+            statusMessage={music.statusMessage}
+            onSelectTrack={(idx) => void music.playTrackAtIndex(idx)}
+            onTogglePlayPause={() => void music.togglePlayPause()}
+            onNext={music.handleNext}
+            onPrev={music.handlePrev}
+            onSeek={music.seekTo}
+            onToggleShuffle={music.toggleShuffle}
+            onCycleRepeat={music.cycleRepeat}
+            onScanDeviceUsb={() => void music.scanDeviceUsb()}
+            onAddFiles={(files, src) => music.addLocalFiles(files, src)}
+            onClearTracks={music.clearTracks}
+            onNavigate={setActiveView}
           />
         )}
 
@@ -347,7 +383,7 @@ export default function App() {
       {/* Bottom Touch Tab Bar for narrow/portrait screens */}
       <nav
         aria-label="แถบนำทางล่าง"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-[700] h-16 bg-[#0B0D0F]/95 border-t border-white/[0.08] grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[700] h-[72px] bg-[#0B0D0F]/95 border-t border-white/[0.08] grid grid-cols-5 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -357,16 +393,25 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setActiveView(item.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                active ? 'tac-accent-text' : 'text-[#939CA5]'
+              className={`min-h-[56px] flex flex-col items-center justify-center space-y-1 cursor-pointer ${
+                active ? 'tac-accent-text' : 'text-[#A5AEB7]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-medium leading-none">{item.label}</span>
+              <Icon className="w-6 h-6" />
+              <span className="text-xs font-semibold leading-none whitespace-nowrap">{item.label}</span>
             </button>
           );
         })}
       </nav>
+
+      {/* Persistent Hidden Audio Engine for USB / Local Files Playback Across Views */}
+      <audio
+        ref={music.audioElRef}
+        className="hidden"
+        onTimeUpdate={music.onHtmlTimeUpdate}
+        onLoadedMetadata={music.onHtmlLoadedMetadata}
+        onEnded={music.onHtmlEnded}
+      />
 
       {/* Action Toast */}
       {toast && (

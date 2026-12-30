@@ -44,6 +44,7 @@ const permissions = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.POST_NOTIFICATIONS',
+  'android.permission.READ_MEDIA_AUDIO',
 ];
 
 for (const perm of permissions) {
@@ -51,6 +52,12 @@ for (const perm of permissions) {
     const tag = `    <uses-permission android:name="${perm}" />\n`;
     manifest = manifest.replace('</manifest>', `${tag}</manifest>`);
   }
+}
+
+if (!manifest.includes('android.permission.READ_EXTERNAL_STORAGE')) {
+  const readLegacyTag =
+    '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n';
+  manifest = manifest.replace('</manifest>', `${readLegacyTag}</manifest>`);
 }
 
 // Android 11+ package visibility for listing & launching installed apps on the car head unit
@@ -92,6 +99,12 @@ if (!manifest.includes('android:hardwareAccelerated=')) {
   manifest = manifest.replace(
     '<application',
     '<application\n        android:hardwareAccelerated="true"',
+  );
+}
+if (!manifest.includes('android:requestLegacyExternalStorage=')) {
+  manifest = manifest.replace(
+    '<application',
+    '<application\n        android:requestLegacyExternalStorage="true"',
   );
 }
 
@@ -369,35 +382,57 @@ console.log('Generated DimmerOverlayService.java.');
 // 3. Write VanguardNativePlugin.java (real Android app launcher, overlay dimmer, brightness, system audio/EQ)
 const pluginSource = `package ${appId};
 
+import android.Manifest;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
-@CapacitorPlugin(name = "VanguardNative")
+@CapacitorPlugin(
+    name = "VanguardNative",
+    permissions = {
+        @Permission(alias = "mediaAudio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
+        @Permission(alias = "legacyStorage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
+    }
+)
 public class VanguardNativePlugin extends Plugin {
     private Equalizer globalEqualizer;
     private BassBoost globalBassBoost;
     private LoudnessEnhancer globalLoudness;
+    private MediaPlayer nativePlayer;
+    private boolean playerPrepared = false;
+    private boolean playerCompleted = false;
+    private String currentTrackPath = "";
     private boolean audioEffectsInitialized = false;
     private boolean globalEqSupported = false;
     private int eqBandsCount = 0;
@@ -474,6 +509,7 @@ public class VanguardNativePlugin extends Plugin {
         ret.put("globalEqSupported", globalEqSupported);
         ret.put("eqBandsCount", eqBandsCount);
         ret.put("systemVolumePercent", getSystemVolumePercent(ctx));
+        ret.put("storagePermissionGranted", hasStorageAudioPermission());
         call.resolve(ret);
     }
 
@@ -778,8 +814,382 @@ public class VanguardNativePlugin extends Plugin {
         }
     }
 
+    private boolean hasStorageAudioPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return getPermissionState("mediaAudio") == PermissionState.GRANTED;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            return getPermissionState("legacyStorage") == PermissionState.GRANTED;
+        }
+        return true;
+    }
+
+    @PluginMethod
+    public void requestStoragePermission(PluginCall call) {
+        if (hasStorageAudioPermission()) {
+            call.resolve(new JSObject().put("granted", true));
+            return;
+        }
+        String alias = Build.VERSION.SDK_INT >= 33 ? "mediaAudio" : "legacyStorage";
+        requestPermissionForAlias(alias, call, "storagePermissionCallback");
+    }
+
+    @PermissionCallback
+    private void storagePermissionCallback(PluginCall call) {
+        call.resolve(new JSObject().put("granted", hasStorageAudioPermission()));
+    }
+
+    private String classifySource(String path) {
+        String lower = path == null ? "" : path.toLowerCase(Locale.ROOT);
+        if (lower.contains("usb") || lower.contains("udisk") || lower.contains("otg") || lower.contains("/mnt/media_rw/")) {
+            return "usb";
+        }
+        if (lower.contains("external_sd") || lower.contains("sdcard1") || lower.contains("extsd") || lower.contains("sd_card")) {
+            return "sd";
+        }
+        return "internal";
+    }
+
+    private boolean isAudioFileName(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".mp3")
+            || lower.endsWith(".flac")
+            || lower.endsWith(".wav")
+            || lower.endsWith(".m4a")
+            || lower.endsWith(".aac")
+            || lower.endsWith(".ogg")
+            || lower.endsWith(".opus")
+            || lower.endsWith(".wma");
+    }
+
+    private void scanDirectoryRecursive(
+        File dir,
+        int depth,
+        Set<String> seenPaths,
+        List<JSObject> outTracks,
+        int maxTracks
+    ) {
+        if (dir == null || depth > 5 || outTracks.size() >= maxTracks) return;
+        if (!dir.exists() || !dir.isDirectory() || !dir.canRead()) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (outTracks.size() >= maxTracks) return;
+            String name = f.getName();
+            if (name == null || name.startsWith(".")) continue;
+            if (f.isDirectory()) {
+                if ("Android".equalsIgnoreCase(name) || "LOST.DIR".equalsIgnoreCase(name)) continue;
+                scanDirectoryRecursive(f, depth + 1, seenPaths, outTracks, maxTracks);
+            } else if (f.isFile() && isAudioFileName(name)) {
+                String abs = f.getAbsolutePath();
+                if (seenPaths.contains(abs)) continue;
+                seenPaths.add(abs);
+                String folder = f.getParentFile() != null ? f.getParentFile().getName() : "USB";
+                int dot = name.lastIndexOf('.');
+                String title = dot > 0 ? name.substring(0, dot) : name;
+                JSObject obj = new JSObject();
+                obj.put("id", "fs-" + Math.abs(abs.hashCode()));
+                obj.put("title", title.replace('_', ' '));
+                obj.put("artist", "ไฟล์จากแฟลชไดรฟ์");
+                obj.put("album", folder);
+                obj.put("folder", folder);
+                obj.put("path", abs);
+                obj.put("uri", Uri.fromFile(f).toString());
+                obj.put("durationMs", 0);
+                obj.put("sizeBytes", f.length());
+                obj.put("source", classifySource(abs));
+                outTracks.add(obj);
+            }
+        }
+    }
+
+    @PluginMethod
+    public void scanDeviceMusic(PluginCall call) {
+        boolean permGranted = hasStorageAudioPermission();
+        final Context ctx = getContext();
+        List<JSObject> tracks = new ArrayList<>();
+        Set<String> seenPaths = new HashSet<>();
+        JSArray usbMounts = new JSArray();
+        int maxTracks = 500;
+
+        // 1. Query MediaStore (covers indexed USB drives, SD cards, and internal Music/)
+        if (permGranted) {
+            Cursor cursor = null;
+            try {
+                ContentResolver resolver = ctx.getContentResolver();
+                String[] projection = new String[] {
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.SIZE,
+                };
+                String selection = MediaStore.Audio.Media.IS_MUSIC + " != 0";
+                cursor = resolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    selection,
+                    null,
+                    MediaStore.Audio.Media.TITLE + " ASC"
+                );
+                if (cursor != null) {
+                    int idCol = cursor.getColumnIndex(MediaStore.Audio.Media._ID);
+                    int titleCol = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE);
+                    int artistCol = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST);
+                    int albumCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+                    int dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA);
+                    int durCol = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION);
+                    int sizeCol = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE);
+                    while (cursor.moveToNext() && tracks.size() < maxTracks) {
+                        String path = dataCol >= 0 ? cursor.getString(dataCol) : null;
+                        if (path == null || seenPaths.contains(path)) continue;
+                        seenPaths.add(path);
+                        long mediaId = idCol >= 0 ? cursor.getLong(idCol) : 0L;
+                        String title = titleCol >= 0 ? cursor.getString(titleCol) : "";
+                        String artist = artistCol >= 0 ? cursor.getString(artistCol) : "";
+                        String album = albumCol >= 0 ? cursor.getString(albumCol) : "";
+                        long durMs = durCol >= 0 ? cursor.getLong(durCol) : 0L;
+                        long sizeBytes = sizeCol >= 0 ? cursor.getLong(sizeCol) : 0L;
+                        File file = new File(path);
+                        String folder = file.getParentFile() != null ? file.getParentFile().getName() : "Music";
+                        if (title == null || title.trim().isEmpty()) {
+                            String fname = file.getName();
+                            int dot = fname.lastIndexOf('.');
+                            title = dot > 0 ? fname.substring(0, dot) : fname;
+                        }
+                        if (artist == null || "<unknown>".equalsIgnoreCase(artist.trim())) {
+                            artist = "ไม่ระบุศิลปิน";
+                        }
+                        Uri contentUri = Uri.withAppendedPath(
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                            String.valueOf(mediaId)
+                        );
+                        JSObject obj = new JSObject();
+                        obj.put("id", "ms-" + mediaId);
+                        obj.put("title", title);
+                        obj.put("artist", artist);
+                        obj.put("album", album == null ? "" : album);
+                        obj.put("folder", folder);
+                        obj.put("path", path);
+                        obj.put("uri", contentUri.toString());
+                        obj.put("durationMs", durMs);
+                        obj.put("sizeBytes", sizeBytes);
+                        obj.put("source", classifySource(path));
+                        tracks.add(obj);
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (cursor != null) {
+                    try {
+                        cursor.close();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }
+
+        // 2. Direct USB / SD mount scan for Chinese head units (FYT/MTK/TS10/TS18) that bypass MediaStore
+        String[] candidateRoots = new String[] {
+            "/mnt/usb_storage",
+            "/mnt/usb_storage1",
+            "/mnt/usb_storage2",
+            "/mnt/udisk",
+            "/mnt/udisk1",
+            "/mnt/media_rw",
+            "/mnt/external_sd",
+            "/storage"
+        };
+        for (String rootPath : candidateRoots) {
+            try {
+                File root = new File(rootPath);
+                if (!root.exists() || !root.isDirectory()) continue;
+                if ("/storage".equals(rootPath) || "/mnt/media_rw".equals(rootPath)) {
+                    File[] children = root.listFiles();
+                    if (children != null) {
+                        for (File child : children) {
+                            String cname = child.getName();
+                            if (cname == null || "self".equals(cname) || "emulated".equals(cname) || "knox-emulated".equals(cname)) {
+                                continue;
+                            }
+                            if (child.isDirectory() && child.canRead()) {
+                                usbMounts.put(child.getAbsolutePath());
+                                scanDirectoryRecursive(child, 0, seenPaths, tracks, maxTracks);
+                            }
+                        }
+                    }
+                } else if (root.canRead()) {
+                    usbMounts.put(root.getAbsolutePath());
+                    scanDirectoryRecursive(root, 0, seenPaths, tracks, maxTracks);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        JSArray trackArr = new JSArray();
+        for (JSObject t : tracks) {
+            trackArr.put(t);
+        }
+        JSObject ret = new JSObject();
+        ret.put("permissionGranted", permGranted);
+        ret.put("usbMounts", usbMounts);
+        ret.put("tracks", trackArr);
+        call.resolve(ret);
+    }
+
+    private void releaseNativePlayer() {
+        playerPrepared = false;
+        playerCompleted = false;
+        if (nativePlayer != null) {
+            try {
+                nativePlayer.reset();
+                nativePlayer.release();
+            } catch (Throwable ignored) {
+            }
+            nativePlayer = null;
+        }
+    }
+
+    @PluginMethod
+    public void playNativeAudio(PluginCall call) {
+        String uriStr = call.getString("uri");
+        Double volumeOpt = call.getDouble("volume");
+        if (uriStr == null || uriStr.trim().isEmpty()) {
+            call.resolve(new JSObject().put("started", false).put("durationSec", 0));
+            return;
+        }
+        try {
+            releaseNativePlayer();
+            ensureAudioEffects();
+            nativePlayer = new MediaPlayer();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                nativePlayer.setAudioAttributes(
+                    new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                );
+            } else {
+                nativePlayer.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            }
+            Uri parsed = Uri.parse(uriStr.trim());
+            if ("content".equalsIgnoreCase(parsed.getScheme()) || "file".equalsIgnoreCase(parsed.getScheme())) {
+                nativePlayer.setDataSource(getContext(), parsed);
+            } else {
+                nativePlayer.setDataSource(uriStr.trim());
+            }
+            if (volumeOpt != null) {
+                float vol = (float) Math.max(0.0, Math.min(1.0, volumeOpt / 100.0));
+                nativePlayer.setVolume(vol, vol);
+            }
+            nativePlayer.setOnCompletionListener(mp -> {
+                playerCompleted = true;
+            });
+            nativePlayer.prepare();
+            nativePlayer.start();
+            playerPrepared = true;
+            playerCompleted = false;
+            currentTrackPath = uriStr.trim();
+            int durSec = Math.max(0, nativePlayer.getDuration() / 1000);
+            call.resolve(new JSObject().put("started", true).put("durationSec", durSec));
+        } catch (Throwable ignored) {
+            releaseNativePlayer();
+            call.resolve(new JSObject().put("started", false).put("durationSec", 0));
+        }
+    }
+
+    @PluginMethod
+    public void pauseNativeAudio(PluginCall call) {
+        try {
+            if (nativePlayer != null && playerPrepared && nativePlayer.isPlaying()) {
+                nativePlayer.pause();
+                call.resolve(new JSObject().put("paused", true));
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        call.resolve(new JSObject().put("paused", false));
+    }
+
+    @PluginMethod
+    public void resumeNativeAudio(PluginCall call) {
+        try {
+            if (nativePlayer != null && playerPrepared) {
+                playerCompleted = false;
+                nativePlayer.start();
+                call.resolve(new JSObject().put("resumed", true));
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        call.resolve(new JSObject().put("resumed", false));
+    }
+
+    @PluginMethod
+    public void seekNativeAudio(PluginCall call) {
+        Double posSec = call.getDouble("positionSec", 0.0);
+        try {
+            if (nativePlayer != null && playerPrepared && posSec != null) {
+                int targetMs = Math.max(0, (int) Math.round(posSec * 1000.0));
+                nativePlayer.seekTo(targetMs);
+                call.resolve(new JSObject().put("seeked", true));
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        call.resolve(new JSObject().put("seeked", false));
+    }
+
+    @PluginMethod
+    public void stopNativeAudio(PluginCall call) {
+        releaseNativePlayer();
+        currentTrackPath = "";
+        call.resolve(new JSObject().put("stopped", true));
+    }
+
+    @PluginMethod
+    public void setNativeAudioVolume(PluginCall call) {
+        Double volOpt = call.getDouble("volume", 100.0);
+        try {
+            if (nativePlayer != null && volOpt != null) {
+                float vol = (float) Math.max(0.0, Math.min(1.0, volOpt / 100.0));
+                nativePlayer.setVolume(vol, vol);
+                call.resolve(new JSObject().put("updated", true));
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        call.resolve(new JSObject().put("updated", false));
+    }
+
+    @PluginMethod
+    public void getNativePlaybackState(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean isPlaying = false;
+        double posSec = 0.0;
+        double durSec = 0.0;
+        try {
+            if (nativePlayer != null && playerPrepared) {
+                isPlaying = nativePlayer.isPlaying();
+                posSec = Math.max(0, nativePlayer.getCurrentPosition()) / 1000.0;
+                durSec = Math.max(0, nativePlayer.getDuration()) / 1000.0;
+            }
+        } catch (Throwable ignored) {
+        }
+        ret.put("isPlaying", isPlaying);
+        ret.put("isCompleted", playerCompleted);
+        ret.put("positionSec", posSec);
+        ret.put("durationSec", durSec);
+        ret.put("currentPath", currentTrackPath);
+        call.resolve(ret);
+    }
+
     @Override
     protected void handleOnDestroy() {
+        releaseNativePlayer();
         try {
             if (globalEqualizer != null) globalEqualizer.release();
             if (globalBassBoost != null) globalBassBoost.release();

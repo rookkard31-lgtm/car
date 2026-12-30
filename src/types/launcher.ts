@@ -1,4 +1,4 @@
-export type ViewId = 'home' | 'map' | 'audio' | 'dimmer' | 'apps' | 'youtube' | 'browser';
+export type ViewId = 'home' | 'music' | 'map' | 'audio' | 'dimmer' | 'apps' | 'youtube' | 'browser';
 
 export type DimmerTint = 'neutral' | 'warm' | 'nvg';
 
@@ -15,6 +15,7 @@ export interface DimmerSettings {
 }
 
 export type AppIconKey =
+  | 'usb'
   | 'carplay'
   | 'maps'
   | 'youtube'
