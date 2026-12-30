@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {transformCssForLegacyWebView} from './compat-css.mjs';
 
 const rootDir = process.cwd();
 const androidDir = path.join(rootDir, 'android');
@@ -875,6 +876,20 @@ for (const swFile of ['registerSW.js', 'sw.js', 'manifest.webmanifest']) {
   if (fs.existsSync(full)) {
     fs.unlinkSync(full);
     console.log(`Removed ${swFile} from Android assets/public.`);
+  }
+}
+
+// 5b. Unlayer Tailwind v4 CSS & convert modern color/selector syntax so legacy Android WebViews (Chrome 58–98)
+// render the full dark matte tactical theme instead of dropping @layer blocks.
+const androidAssetsDir = path.join(androidAssetsPublic, 'assets');
+if (fs.existsSync(androidAssetsDir)) {
+  for (const file of fs.readdirSync(androidAssetsDir)) {
+    if (!file.endsWith('.css')) continue;
+    const cssPath = path.join(androidAssetsDir, file);
+    const originalCss = fs.readFileSync(cssPath, 'utf8');
+    const compatCss = transformCssForLegacyWebView(originalCss);
+    fs.writeFileSync(cssPath, compatCss, 'utf8');
+    console.log(`Transformed ${file} for legacy WebView (${originalCss.length} -> ${compatCss.length} bytes).`);
   }
 }
 
