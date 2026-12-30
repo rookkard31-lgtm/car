@@ -51,7 +51,7 @@ export function generateCapacitorConfig(options: ApkPackageOptions): string {
         backgroundColor: '#0B0D0F',
         allowMixedContent: false,
         captureInput: true,
-        webContentsDebuggingEnabled: false,
+        webContentsDebuggingEnabled: true,
       },
     },
     null,
@@ -66,11 +66,12 @@ export function generateApkBuildCommand(options: ApkPackageOptions): string {
     'npm run build',
     'npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7',
     'npx cap add android',
+    'npx cap sync android',
   ];
   if (options.asHomeLauncher || options.keepScreenOn || options.landscapeLock) {
     steps.push('node scripts/patch-android-launcher.mjs');
   }
-  steps.push('npx cap sync android', 'cd android && ./gradlew assembleDebug');
+  steps.push('cd android && ./gradlew assembleDebug');
   return steps.join(' && ');
 }
 
@@ -141,8 +142,8 @@ jobs:
           npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           rm -rf android
           npx cap add android
-          ${options.asHomeLauncher || options.keepScreenOn || options.landscapeLock ? 'node scripts/patch-android-launcher.mjs' : '# skip launcher patch'}
           npx cap sync android
+          ${options.asHomeLauncher || options.keepScreenOn || options.landscapeLock ? 'node scripts/patch-android-launcher.mjs' : '# skip launcher patch'}
       - working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk ${safeName}-debug.apk

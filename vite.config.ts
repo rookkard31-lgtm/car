@@ -113,6 +113,13 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      target: ['es2019', 'chrome70'],
+      cssTarget: 'chrome70',
+      modulePreload: {
+        polyfill: true,
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

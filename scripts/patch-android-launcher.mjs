@@ -793,12 +793,15 @@ public class VanguardNativePlugin extends Plugin {
 fs.writeFileSync(path.join(packageDir, 'VanguardNativePlugin.java'), pluginSource, 'utf8');
 console.log('Generated VanguardNativePlugin.java.');
 
-// 4. Write MainActivity.java registering VanguardNativePlugin + keep-screen-on + sticky immersive fullscreen
+// 4. Write MainActivity.java registering VanguardNativePlugin + WebView safety + keep-screen-on + sticky immersive fullscreen
 const mainActivitySource = `package ${appId};
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -807,7 +810,23 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(VanguardNativePlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        configureWebViewSafely();
         hideSystemUI();
+    }
+
+    private void configureWebViewSafely() {
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                WebView webView = getBridge().getWebView();
+                webView.setBackgroundColor(Color.parseColor("#0B0D0F"));
+                WebSettings settings = webView.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setDatabaseEnabled(true);
+                settings.setMediaPlaybackRequiresUserGesture(false);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -819,15 +838,18 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void hideSystemUI() {
-        View decorView = getWindow().getDecorView();
-        decorView.setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-        );
+        try {
+            View decorView = getWindow().getDecorView();
+            decorView.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+            );
+        } catch (Throwable ignored) {
+        }
     }
 }
 `;
@@ -835,7 +857,27 @@ public class MainActivity extends BridgeActivity {
 fs.writeFileSync(path.join(packageDir, 'MainActivity.java'), mainActivitySource, 'utf8');
 console.log(`Updated MainActivity.java in ${packageDir}.`);
 
-// 5. Copy Vanguard icon into res/drawable as optional reference
+// 5. Strip PWA Service Worker registration & crossorigin attributes inside Android APK assets
+// so older WebViews / Capacitor's local asset server never hang or block script execution.
+const androidAssetsPublic = path.join(androidMainDir, 'assets', 'public');
+const androidIndexPath = path.join(androidAssetsPublic, 'index.html');
+if (fs.existsSync(androidIndexPath)) {
+  let html = fs.readFileSync(androidIndexPath, 'utf8');
+  html = html.replace(/<script[^>]*id="vite-plugin-pwa:register-sw"[^>]*><\/script>/gi, '');
+  html = html.replace(/\s+crossorigin(?:="[^"]*")?/gi, '');
+  html = html.replace(/<link[^>]*rel="manifest"[^>]*>/gi, '');
+  fs.writeFileSync(androidIndexPath, html, 'utf8');
+  console.log('Cleaned Android assets/public/index.html (removed registerSW.js, manifest link, crossorigin).');
+}
+for (const swFile of ['registerSW.js', 'sw.js', 'manifest.webmanifest']) {
+  const full = path.join(androidAssetsPublic, swFile);
+  if (fs.existsSync(full)) {
+    fs.unlinkSync(full);
+    console.log(`Removed ${swFile} from Android assets/public.`);
+  }
+}
+
+// 6. Copy Vanguard icon into res/drawable as optional reference
 const iconSrc = path.join(rootDir, 'public', 'pwa-512x512.png');
 const drawableDir = path.join(androidMainDir, 'res', 'drawable');
 if (fs.existsSync(iconSrc) && fs.existsSync(drawableDir)) {

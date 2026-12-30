@@ -25,6 +25,48 @@
   </head>
   <body class="bg-[#0B0D0F] text-[#ECEEF0] antialiased selection:bg-[#E59A24]/30 selection:text-[#ECEEF0]">
     <div id="root"></div>
+    <script>
+      (function () {
+        function showFatalError(msg) {
+          var root = document.getElementById('root');
+          if (!root || root.getAttribute('data-vanguard-mounted') === '1') return;
+          root.innerHTML = '';
+          var box = document.createElement('div');
+          box.style.cssText = 'min-height:100vh;padding:24px;background:#0B0D0F;color:#ECEEF0;font-family:sans-serif;display:flex;flex-direction:column;justify-content:center;gap:12px;';
+          var title = document.createElement('div');
+          title.style.cssText = 'color:#E59A24;font-weight:700;font-size:20px;';
+          title.textContent = 'Vanguard — เกิดข้อผิดพลาดในการโหลดหน้าจอ';
+          var detail = document.createElement('div');
+          detail.style.cssText = 'color:#939CA5;font-size:13px;line-height:1.5;word-break:break-word;';
+          detail.textContent = String(msg || 'ไม่สามารถเริ่มแอปใน WebView นี้ได้');
+          var ua = document.createElement('div');
+          ua.style.cssText = 'color:#66707A;font-size:12px;word-break:break-all;';
+          ua.textContent = 'WebView: ' + navigator.userAgent;
+          var btn = document.createElement('button');
+          btn.style.cssText = 'margin-top:8px;align-self:flex-start;padding:12px 20px;border-radius:8px;border:0;background:#E59A24;color:#0B0D0F;font-weight:700;font-size:14px;';
+          btn.textContent = 'โหลดใหม่';
+          btn.onclick = function () { location.reload(); };
+          box.appendChild(title);
+          box.appendChild(detail);
+          box.appendChild(ua);
+          box.appendChild(btn);
+          root.appendChild(box);
+        }
+        window.addEventListener('error', function (e) {
+          showFatalError((e && e.message) ? (e.message + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : '')) : 'Script error');
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var reason = e && e.reason ? (e.reason.message || String(e.reason)) : 'Promise rejected';
+          showFatalError(reason);
+        });
+        window.setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && !root.firstChild) {
+            showFatalError('หน้าจอไม่ตอบสนองภายใน 6 วินาที (อาจต้องอัปเดต Android System WebView บนจอรถ)');
+          }
+        }, 6000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
