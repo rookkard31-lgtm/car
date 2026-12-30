@@ -1,0 +1,209 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Barlow Condensed", "IBM Plex Sans Thai", sans-serif;
+  --font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #0B0D0F;
+  --color-surface: #14181B;
+  --color-surface-elevated: #1B2025;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.14);
+  --color-ink: #ECEEF0;
+  --color-ink-muted: #939CA5;
+  --color-ink-subtle: #66707A;
+  --color-accent: #E59A24;
+  --color-accent-dim: rgba(229, 154, 36, 0.14);
+  --color-nvg: #DC2626;
+}
+
+:root {
+  color-scheme: dark;
+  --tac-accent: #E59A24;
+  --tac-accent-soft: rgba(229, 154, 36, 0.14);
+  --tac-accent-border: rgba(229, 154, 36, 0.45);
+}
+
+html.nvg-mode {
+  --tac-accent: #E5484D;
+  --tac-accent-soft: rgba(229, 72, 77, 0.16);
+  --tac-accent-border: rgba(229, 72, 77, 0.5);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #0B0D0F;
+  color: #ECEEF0;
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+@media (max-width: 1023px) {
+  html,
+  body,
+  #root {
+    overflow: auto;
+    height: auto;
+    min-height: 100%;
+  }
+}
+
+/* Custom hairline scrollbars for tactical panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Tactile automotive range sliders */
+input[type="range"].tac-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].tac-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+input[type="range"].tac-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 4px;
+  background: var(--tac-accent);
+  border: 2px solid #0B0D0F;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].tac-slider::-webkit-slider-thumb:active {
+  transform: scale(1.1);
+}
+
+input[type="range"].tac-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+input[type="range"].tac-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--tac-accent);
+  border: 2px solid #0B0D0F;
+}
+
+/* Vertical EQ slider for touch screens */
+input[type="range"].tac-eq-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 36px;
+  height: 170px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].tac-eq-slider::-webkit-slider-runnable-track {
+  width: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+input[type="range"].tac-eq-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 14px;
+  margin-left: -12px;
+  border-radius: 3px;
+  background: var(--tac-accent);
+  border: 2px solid #0B0D0F;
+}
+
+input[type="range"].tac-eq-slider::-moz-range-track {
+  width: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+input[type="range"].tac-eq-slider::-moz-range-thumb {
+  width: 26px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--tac-accent);
+  border: 2px solid #0B0D0F;
+}
+
+.tac-accent-text {
+  color: var(--tac-accent);
+}
+.tac-accent-bg {
+  background-color: var(--tac-accent);
+}
+.tac-accent-soft-bg {
+  background-color: var(--tac-accent-soft);
+}
+.tac-accent-border {
+  border-color: var(--tac-accent-border);
+}
+
+@keyframes tac-boot-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tac-boot-sweep {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-boot-reveal {
+  animation: tac-boot-reveal 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-boot-sweep {
+  transform-origin: left center;
+  animation: tac-boot-sweep var(--boot-duration, 2000ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Remix Vanguard",
+  "description": "ลันเชอร์จอแอนดรอยติดรถยนต์แนวแทคติคอล เน้นเร็ว เสถียร ไร้โฆษณา พร้อม CarPlay, YouTube, YouTube Music, Google Maps ออฟไลน์, ปรับเสียง DSP และโหมดหรี่แสงกลางคืน",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

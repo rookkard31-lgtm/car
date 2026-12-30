@@ -1,0 +1,310 @@
+import type {
+  AudioSettings,
+  BootSettings,
+  BrowserBookmark,
+  DebloatEntry,
+  DimmerSettings,
+  LauncherApp,
+  OfflineWaypoint,
+  SavedVideo,
+} from '../types/launcher';
+
+export const DEFAULT_BOOT_EMBLEM = '/src/assets/images/vanguard_boot_emblem_1798624984662.jpg';
+
+export const DEFAULT_BOOT: BootSettings = {
+  enabled: true,
+  title: 'VANGUARD',
+  subtitle: 'ระบบควบคุมหน้าจอรถยนต์',
+  durationMs: 2000,
+  customLogoDataUrl: null,
+};
+
+export const DEFAULT_VIDEOS: SavedVideo[] = [
+  {
+    id: 'vid-lofi',
+    videoId: 'jfKfPfyJRdk',
+    title: 'Lofi Girl · เพลงชิลขับรถกลางคืน',
+    category: 'เพลงฟังสบาย',
+  },
+  {
+    id: 'vid-rain',
+    videoId: 'mPZkdNFkNps',
+    title: 'Night Drive Rain Ambience 4K',
+    category: 'บรรยากาศ',
+  },
+  {
+    id: 'vid-jazz',
+    videoId: 'Dx5qFachd3A',
+    title: 'Relaxing Jazz · ขับทางไกลไม่เมื่อย',
+    category: 'เพลงฟังสบาย',
+  },
+];
+
+export const DEFAULT_BOOKMARKS: BrowserBookmark[] = [
+  {id: 'bm-google', title: 'Google ค้นหา', url: 'https://www.google.com', canEmbed: false},
+  {id: 'bm-wiki', title: 'Wikipedia ไทย', url: 'https://th.wikipedia.org', canEmbed: true},
+  {id: 'bm-osm', title: 'OpenStreetMap', url: 'https://www.openstreetmap.org', canEmbed: true},
+  {id: 'bm-weather', title: 'Windy พยากรณ์อากาศ', url: 'https://embed.windy.com', canEmbed: true},
+  {id: 'bm-yt', title: 'YouTube เว็บ', url: 'https://m.youtube.com', canEmbed: false},
+  {id: 'bm-tmd', title: 'กรมอุตุนิยมวิทยา', url: 'https://www.tmd.go.th', canEmbed: false},
+];
+
+export const EQ_BANDS = [
+  {freq: 32, label: '32'},
+  {freq: 64, label: '64'},
+  {freq: 125, label: '125'},
+  {freq: 250, label: '250'},
+  {freq: 500, label: '500'},
+  {freq: 1000, label: '1k'},
+  {freq: 2000, label: '2k'},
+  {freq: 4000, label: '4k'},
+  {freq: 8000, label: '8k'},
+  {freq: 16000, label: '16k'},
+] as const;
+
+export const EQ_PRESETS: Record<string, number[]> = {
+  Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  'Night Drive': [3, 2.5, 1, 0, -0.5, 0, 1, 1.5, 0.5, -1],
+  'Bass Heavy': [7, 6, 4, 1.5, 0, -1, 0, 1.5, 2, 1.5],
+  'Clear Vocal': [-2, -1, 0, 1.5, 3.5, 4.5, 3.5, 2, 0.5, 0],
+  Rock: [4, 3, 1.5, -1, -1.5, 1, 3, 4, 3.5, 2.5],
+  Acoustic: [2, 1.5, 0.5, 1, 2, 1.5, 2.5, 3, 2, 1],
+};
+
+export const DEFAULT_AUDIO: AudioSettings = {
+  presetName: 'Night Drive',
+  bands: [...EQ_PRESETS['Night Drive']],
+  volume: 65,
+  fader: 0.1,
+  balance: 0,
+  subwoofer: 4,
+  loudness: true,
+  delayFrontLeft: 0.8,
+  delayFrontRight: 0,
+  delayRearLeft: 2.1,
+  delayRearRight: 1.7,
+};
+
+export const DEFAULT_DIMMER: DimmerSettings = {
+  dimLevel: 12,
+  tint: 'neutral',
+  warmth: 25,
+  autoSchedule: true,
+  nightStart: '18:30',
+  nightEnd: '06:00',
+  nightPresetLevel: 58,
+  nightPresetTint: 'warm',
+  stealthActive: false,
+};
+
+export const DEFAULT_APPS: LauncherApp[] = [
+  {
+    id: 'carplay',
+    name: 'CarPlay',
+    subtitle: 'ZLink · Android Auto',
+    icon: 'carplay',
+    actionType: 'intent',
+    target: 'intent://launch#Intent;package=com.zjinnova.zlink;end',
+    packageName: 'com.zjinnova.zlink',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'maps-offline',
+    name: 'Google Maps',
+    subtitle: 'แผนที่ออฟไลน์ · นำทาง',
+    icon: 'maps',
+    actionType: 'internal',
+    target: 'map',
+    packageName: 'com.google.android.apps.maps',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    subtitle: 'ดูขณะขับ · โหมดจอเล็ก',
+    icon: 'youtube',
+    actionType: 'internal',
+    target: 'youtube',
+    packageName: 'com.google.android.youtube',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'ytmusic',
+    name: 'YouTube Music',
+    subtitle: 'เพลงโปรด · คอนโซลเสียง',
+    icon: 'ytmusic',
+    actionType: 'external',
+    target: 'https://music.youtube.com',
+    packageName: 'com.google.android.apps.youtube.music',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'browser',
+    name: 'เบราว์เซอร์',
+    subtitle: 'ท่องเว็บเร็ว · ไร้โฆษณา',
+    icon: 'globe',
+    actionType: 'internal',
+    target: 'browser',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'dsp-audio',
+    name: 'ปรับเสียง DSP',
+    subtitle: 'EQ 10 แบนด์ · มิติเสียง',
+    icon: 'audio',
+    actionType: 'internal',
+    target: 'audio',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'night-dimmer',
+    name: 'หรี่แสงกลางคืน',
+    subtitle: 'ลดแสงลึก · ถนอมสายตา',
+    icon: 'dimmer',
+    actionType: 'internal',
+    target: 'dimmer',
+    enabled: true,
+    isCore: true,
+  },
+  {
+    id: 'app-manager',
+    name: 'จัดการแอป',
+    subtitle: 'โลโก้ · ลบขยะ · สำรองค่า',
+    icon: 'settings',
+    actionType: 'internal',
+    target: 'apps',
+    enabled: true,
+    isCore: true,
+  },
+];
+
+export const DEFAULT_WAYPOINTS: OfflineWaypoint[] = [
+  {
+    id: 'wp-bkk',
+    name: 'กรุงเทพฯ (อนุสาวรีย์ฯ)',
+    region: 'ภาคกลาง',
+    lat: 13.7649,
+    lng: 100.5383,
+    category: 'home',
+    note: 'จุดเริ่มต้นหลัก · ดาวน์โหลดแผนที่ออฟไลน์แล้ว',
+  },
+  {
+    id: 'wp-cnx',
+    name: 'เชียงใหม่ (ประตูท่าแพ)',
+    region: 'ภาคเหนือ',
+    lat: 18.7877,
+    lng: 98.9931,
+    category: 'city',
+    note: 'ทางหลวงหมายเลข 1 / 11',
+  },
+  {
+    id: 'wp-pty',
+    name: 'พัทยา (ชายหาด)',
+    region: 'ภาคตะวันออก',
+    lat: 12.9236,
+    lng: 100.8825,
+    category: 'city',
+    note: 'มอเตอร์เวย์สาย 7',
+  },
+  {
+    id: 'wp-hhq',
+    name: 'หัวหิน',
+    region: 'ภาคตะวันตก',
+    lat: 12.5684,
+    lng: 99.9577,
+    category: 'city',
+    note: 'ถนนเพชรเกษม สาย 4',
+  },
+  {
+    id: 'wp-kkc',
+    name: 'ขอนแก่น',
+    region: 'ภาคอีสาน',
+    lat: 16.4419,
+    lng: 102.836,
+    category: 'city',
+    note: 'ถนนมิตรภาพ สาย 2',
+  },
+  {
+    id: 'wp-hkt',
+    name: 'ภูเก็ต (เมืองเก่า)',
+    region: 'ภาคใต้',
+    lat: 7.8848,
+    lng: 98.3923,
+    category: 'city',
+    note: 'ทางหลวงหมายเลข 4',
+  },
+  {
+    id: 'wp-hdy',
+    name: 'หาดใหญ่',
+    region: 'ภาคใต้',
+    lat: 7.0084,
+    lng: 100.4747,
+    category: 'city',
+    note: 'จุดพักรถภาคใต้ตอนล่าง',
+  },
+];
+
+export const DEBLOAT_COMMANDS: DebloatEntry[] = [
+  {
+    id: 'db-1',
+    packageName: 'com.syu.market',
+    label: 'สโตร์เถื่อนติดเครื่อง (FYT / จีน)',
+    impact: 'ปิดแอปสโตร์ที่แอบเด้งโฆษณาและติดตั้งแอปขยะอัตโนมัติ',
+    command: 'adb shell pm uninstall -k --user 0 com.syu.market',
+    category: 'ads',
+  },
+  {
+    id: 'db-2',
+    packageName: 'com.android.browser',
+    label: 'เบราว์เซอร์เก่าติดจอ',
+    impact: 'ลดแรมเบื้องหลังและป้องกันหน้าต่างป๊อปอัปโฆษณา',
+    command: 'adb shell pm disable-user --user 0 com.android.browser',
+    category: 'ads',
+  },
+  {
+    id: 'db-3',
+    packageName: 'com.google.android.feedback',
+    label: 'บริการส่งข้อมูลวิเคราะห์',
+    impact: 'ลดการทำงานเบื้องหลัง ช่วยให้จอแอนดรอยสเปกต่ำลื่นขึ้น',
+    command: 'adb shell pm disable-user --user 0 com.google.android.feedback',
+    category: 'performance',
+  },
+  {
+    id: 'db-4',
+    packageName: 'com.android.printspooler',
+    label: 'บริการพิมพ์เอกสาร (Print Spooler)',
+    impact: 'ไม่จำเป็นสำหรับรถยนต์ คืนหน่วยความจำให้ระบบ',
+    command: 'adb shell pm uninstall -k --user 0 com.android.printspooler',
+    category: 'bloat',
+  },
+  {
+    id: 'db-5',
+    packageName: 'com.android.livewallpaper',
+    label: 'วอลเปเปอร์เคลื่อนไหว',
+    impact: 'ลดภาระ GPU ทำให้สลับแอป CarPlay และแผนที่ได้ไวขึ้น',
+    command: 'adb shell pm disable-user --user 0 com.android.dreams.basic',
+    category: 'performance',
+  },
+  {
+    id: 'db-6',
+    packageName: 'window_animation_scale',
+    label: 'ปิดแอนิเมชันระบบให้เปิดแอปทันที',
+    impact: 'ตั้งสเกลแอนิเมชันเป็น 0.0 ให้การแตะทุกเมนูตอบสนองทันที',
+    command: 'adb shell settings put global window_animation_scale 0 && adb shell settings put global transition_animation_scale 0',
+    category: 'performance',
+  },
+];
+
+export const DIMMER_PRESETS = [
+  {id: 'day', label: 'กลางวัน', level: 0, tint: 'neutral' as const},
+  {id: 'dusk', label: 'พลบค่ำ', level: 32, tint: 'neutral' as const},
+  {id: 'night', label: 'กลางคืน', level: 58, tint: 'warm' as const},
+  {id: 'stealth', label: 'มืดสนิท', level: 78, tint: 'warm' as const},
+  {id: 'nvg', label: 'แสงแดง NVG', level: 68, tint: 'nvg' as const},
+];
