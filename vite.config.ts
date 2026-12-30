@@ -114,8 +114,8 @@ export default defineConfig(() => {
       },
     },
     build: {
-      target: ['es2019', 'chrome70'],
-      cssTarget: 'chrome70',
+      target: ['es2015', 'chrome58'],
+      cssTarget: 'chrome61',
       modulePreload: {
         polyfill: true,
       },

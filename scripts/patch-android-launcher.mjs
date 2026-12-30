@@ -866,8 +866,9 @@ if (fs.existsSync(androidIndexPath)) {
   html = html.replace(/<script[^>]*id="vite-plugin-pwa:register-sw"[^>]*><\/script>/gi, '');
   html = html.replace(/\s+crossorigin(?:="[^"]*")?/gi, '');
   html = html.replace(/<link[^>]*rel="manifest"[^>]*>/gi, '');
+  html = html.replace(/<script\s+type="module"\s+src="(\/assets\/[^"]+\.js)"/gi, '<script defer src="$1"');
   fs.writeFileSync(androidIndexPath, html, 'utf8');
-  console.log('Cleaned Android assets/public/index.html (removed registerSW.js, manifest link, crossorigin).');
+  console.log('Cleaned Android assets/public/index.html (defer script, removed registerSW.js/manifest/crossorigin).');
 }
 for (const swFile of ['registerSW.js', 'sw.js', 'manifest.webmanifest']) {
   const full = path.join(androidAssetsPublic, swFile);
