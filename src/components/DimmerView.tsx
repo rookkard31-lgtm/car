@@ -1,10 +1,16 @@
-import {Clock, Eye, Moon, Sun} from 'lucide-react';
+import {Clock, Eye, Layers, Moon, ShieldCheck, Sun} from 'lucide-react';
 import {DIMMER_PRESETS} from '../data/defaults';
 import type {DimmerSettings, DimmerTint} from '../types/launcher';
+import type {NativeCapabilities} from '../utils/nativeBridge';
 
 interface DimmerViewProps {
   dimmer: DimmerSettings;
+  nativeCaps: NativeCapabilities;
+  overlayEnabled: boolean;
   onUpdateDimmer: (patch: Partial<DimmerSettings>) => void;
+  onToggleOverlayEnabled: () => void;
+  onRequestOverlayPermission: () => void;
+  onRequestWriteSettingsPermission: () => void;
 }
 
 const TINT_OPTIONS: Array<{id: DimmerTint; label: string; desc: string}> = [
@@ -13,7 +19,15 @@ const TINT_OPTIONS: Array<{id: DimmerTint; label: string; desc: string}> = [
   {id: 'nvg', label: 'แสงแดง NVG (Tactical)', desc: 'รักษาการปรับสายตาในที่มืด ลดแสงสะท้อนกระจกหน้า'},
 ];
 
-export function DimmerView({dimmer, onUpdateDimmer}: DimmerViewProps) {
+export function DimmerView({
+  dimmer,
+  nativeCaps,
+  overlayEnabled,
+  onUpdateDimmer,
+  onToggleOverlayEnabled,
+  onRequestOverlayPermission,
+  onRequestWriteSettingsPermission,
+}: DimmerViewProps) {
   const effectivePct = Math.max(0, 100 - dimmer.dimLevel);
 
   return (
@@ -206,13 +220,94 @@ export function DimmerView({dimmer, onUpdateDimmer}: DimmerViewProps) {
           </div>
         </div>
 
-        {/* Tip for deep system brightness */}
-        <div className="bg-[#14181B] border border-white/[0.08] rounded-xl p-6 space-y-3 text-xs text-[#939CA5] leading-relaxed">
-          <div className="text-sm font-semibold text-[#ECEEF0]">ทิปเพิ่มเติมสำหรับจอแอนดรอยที่สว่างจัด</div>
-          <p>
-            เลเยอร์หรี่แสงของ Vanguard ทำงานทันทีบนทุกหน้าของลันเชอร์ แต่เมื่อสลับออกไปเปิดแอปอื่นอย่าง YouTube หรือ Google Maps แนะนำให้เปิดแอป
-            <span className="text-[#ECEEF0]"> Lower Brightness</span> หรือตั้งไฟหน้าจออัตโนมัติในเมนูโรงงาน (Factory Settings → Illumination) ควบคู่กันเพื่อคุมแสงข้ามแอปได้ตลอดเวลา
+        {/* Real Android System-Wide Overlay & Backlight Control */}
+        <div className="bg-[#14181B] border border-white/[0.08] rounded-xl p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 tac-accent-text shrink-0" />
+              <h3 className="text-sm font-semibold text-[#ECEEF0]">หรี่แสงทับทุกแอป (Android Overlay)</h3>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleOverlayEnabled}
+              aria-pressed={overlayEnabled}
+              className={`min-h-[38px] px-3.5 rounded-lg border text-xs font-medium shrink-0 cursor-pointer ${
+                overlayEnabled
+                  ? 'tac-accent-soft-bg tac-accent-border tac-accent-text'
+                  : 'bg-[#1B2025] border-white/10 text-[#939CA5]'
+              }`}
+            >
+              {overlayEnabled ? 'เปิดทำงาน' : 'ปิด'}
+            </button>
+          </div>
+
+          <p className="text-xs text-[#939CA5] leading-relaxed">
+            {nativeCaps.isNative
+              ? 'เมื่ออนุญาตสิทธิ์ครบ เลเยอร์ลดแสงและแสงไฟหน้าจอจะทำงานทับ Google Maps, YouTube และ CarPlay ตลอดเวลา'
+              : 'โหมดนี้ทำงานจริงเมื่อติดตั้งไฟล์ .APK ลงจอแอนดรอย โดยจะสร้างเลเยอร์หรี่แสงทับทุกแอปพร้อมปรับไฟจอระบบให้อัตโนมัติ'}
           </p>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-[#0B0D0F] border border-white/[0.06] px-3.5 py-3">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-[#ECEEF0] flex items-center gap-1.5">
+                  <ShieldCheck
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      nativeCaps.overlayGranted ? 'tac-accent-text' : 'text-[#66707A]'
+                    }`}
+                  />
+                  สิทธิ์แสดงทับแอปอื่น (Overlay)
+                </div>
+                <div className="text-[11px] text-[#939CA5] mt-0.5">
+                  {nativeCaps.isNative
+                    ? nativeCaps.overlayGranted
+                      ? nativeCaps.overlayActive
+                        ? 'อนุญาตแล้ว · กำลังหรี่แสงทับระบบ'
+                        : 'อนุญาตแล้ว · พร้อมทำงาน'
+                      : 'ยังไม่ได้อนุญาตสิทธิ์'
+                    : 'ใช้บนแอป Android (.APK)'}
+                </div>
+              </div>
+              {nativeCaps.isNative && !nativeCaps.overlayGranted && (
+                <button
+                  type="button"
+                  onClick={onRequestOverlayPermission}
+                  className="min-h-[38px] px-3 rounded-md tac-accent-bg text-[#0B0D0F] text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  อนุญาตสิทธิ์
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-[#0B0D0F] border border-white/[0.06] px-3.5 py-3">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-[#ECEEF0] flex items-center gap-1.5">
+                  <ShieldCheck
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      nativeCaps.writeSettingsGranted ? 'tac-accent-text' : 'text-[#66707A]'
+                    }`}
+                  />
+                  สิทธิ์ปรับความสว่างหน้าจอจริง
+                </div>
+                <div className="text-[11px] text-[#939CA5] mt-0.5">
+                  {nativeCaps.isNative
+                    ? nativeCaps.writeSettingsGranted
+                      ? 'อนุญาตแล้ว · คุม Backlight จริงได้'
+                      : 'ยังไม่ได้อนุญาตสิทธิ์'
+                    : 'ใช้บนแอป Android (.APK)'}
+                </div>
+              </div>
+              {nativeCaps.isNative && !nativeCaps.writeSettingsGranted && (
+                <button
+                  type="button"
+                  onClick={onRequestWriteSettingsPermission}
+                  className="min-h-[38px] px-3 rounded-md tac-accent-bg text-[#0B0D0F] text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  อนุญาตสิทธิ์
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

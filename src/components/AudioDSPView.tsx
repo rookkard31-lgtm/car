@@ -1,6 +1,7 @@
 import {
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   Upload,
   Volume2,
@@ -9,21 +10,26 @@ import {useMemo, useRef, useState} from 'react';
 import {EQ_BANDS, EQ_PRESETS} from '../data/defaults';
 import type {AudioSettings} from '../types/launcher';
 import {audioEngine} from '../utils/audioEngine';
+import type {NativeCapabilities} from '../utils/nativeBridge';
 
 const CABIN_BLUEPRINT = '/src/assets/images/car_cabin_topdown_1798624723358.jpg';
 
 interface AudioDSPViewProps {
   audio: AudioSettings;
+  nativeCaps: NativeCapabilities;
   isTestTonePlaying: boolean;
   onUpdateAudio: (patch: Partial<AudioSettings>) => void;
   onToggleTestTone: () => void;
+  onOpenAudioPanel: () => void;
 }
 
 export function AudioDSPView({
   audio,
+  nativeCaps,
   isTestTonePlaying,
   onUpdateAudio,
   onToggleTestTone,
+  onOpenAudioPanel,
 }: AudioDSPViewProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -334,6 +340,26 @@ export function AudioDSPView({
             <span>โหมด Loudness (เปิดฟังเบาๆ ให้เสียงครบ)</span>
             <span className="font-mono text-xs">{audio.loudness ? 'ON' : 'OFF'}</span>
           </button>
+
+          <div className="rounded-lg bg-[#0B0D0F] border border-white/[0.06] p-3.5 space-y-2.5">
+            <div className="text-xs text-[#939CA5] leading-relaxed">
+              {nativeCaps.isNative
+                ? nativeCaps.globalEqSupported
+                  ? `เชื่อมต่อเสียงระบบ Android แล้ว · ปรับ Global EQ ${nativeCaps.eqBandsCount} แบนด์ และระดับเสียงจริงได้`
+                  : 'เชื่อมต่อระดับเสียงจริงแล้ว · เฟิร์มแวร์จอนี้แยกชิป DSP เฉพาะรุ่น กดเปิดเมนูเสียงโรงงานด้านล่างได้'
+                : 'เมื่อติดตั้งเป็น .APK จะเชื่อมต่อระดับเสียงจริง (STREAM_MUSIC) และ Global EQ ของระบบ Android'}
+            </div>
+            {nativeCaps.isNative && (
+              <button
+                type="button"
+                onClick={onOpenAudioPanel}
+                className="w-full min-h-[42px] px-3 rounded-lg bg-[#1B2025] border tac-accent-border text-xs font-medium tac-accent-text flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                เปิด EQ / ตั้งค่าเสียงของจอรถ
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Time Alignment */}

@@ -2,26 +2,40 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
+  Home,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
+  Settings,
+  Smartphone,
   Trash2,
   Upload,
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {DEBLOAT_COMMANDS, DEFAULT_BOOT_EMBLEM} from '../data/defaults';
 import type {AppIconKey, BootSettings, LauncherApp} from '../types/launcher';
+import {
+  listInstalledApps,
+  type InstalledAndroidApp,
+  type NativeCapabilities,
+} from '../utils/nativeBridge';
 import {ApkBuilderCard} from './ApkBuilderCard';
 import {AppIcon} from './AppIcon';
 
 interface AppsManagerViewProps {
   apps: LauncherApp[];
   boot: BootSettings;
+  nativeCaps: NativeCapabilities;
   onUpdateApps: (apps: LauncherApp[]) => void;
   onUpdateBoot: (patch: Partial<BootSettings>) => void;
   onPreviewBoot: () => void;
+  onOpenDefaultLauncher: () => void;
+  onOpenSystemSettings: () => void;
+  onLaunchInstalledApp: (pkg: string, label: string) => void;
   getStorageUsageBytes: () => number;
   onClearCaches: () => Promise<number>;
   onResetDefaults: () => void;
@@ -32,9 +46,13 @@ interface AppsManagerViewProps {
 export function AppsManagerView({
   apps,
   boot,
+  nativeCaps,
   onUpdateApps,
   onUpdateBoot,
   onPreviewBoot,
+  onOpenDefaultLauncher,
+  onOpenSystemSettings,
+  onLaunchInstalledApp,
   getStorageUsageBytes,
   onClearCaches,
   onResetDefaults,
@@ -47,6 +65,32 @@ export function AppsManagerView({
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newTarget, setNewTarget] = useState('');
   const [newIcon, setNewIcon] = useState<AppIconKey>('compass');
+  const [installedApps, setInstalledApps] = useState<InstalledAndroidApp[]>([]);
+  const [scanningApps, setScanningApps] = useState(false);
+
+  const handleScanInstalledApps = async () => {
+    setScanningApps(true);
+    const list = await listInstalledApps();
+    setInstalledApps(list);
+    setScanningApps(false);
+  };
+
+  const handlePinInstalledApp = (pkg: InstalledAndroidApp) => {
+    if (apps.some((a) => a.packageName === pkg.packageName)) return;
+    const pinned: LauncherApp = {
+      id: `android-${pkg.packageName}`,
+      name: pkg.label,
+      subtitle: pkg.packageName,
+      icon: 'compass',
+      actionType: 'intent',
+      target: `intent://launch#Intent;package=${pkg.packageName};end`,
+      packageName: pkg.packageName,
+      enabled: true,
+    };
+    onUpdateApps([...apps, pinned]);
+    setCacheMessage(`ปักหมุด ${pkg.label} ขึ้นหน้าหลักแล้ว`);
+    window.setTimeout(() => setCacheMessage(null), 2600);
+  };
 
   const storageBytes = useMemo(() => getStorageUsageBytes(), [getStorageUsageBytes, apps]);
   const storageKB = (storageBytes / 1024).toFixed(2);
@@ -245,6 +289,90 @@ export function AppsManagerView({
             เพิ่มเข้าหน้าหลัก
           </button>
         </form>
+
+        {/* Real Installed Android Head Unit Apps & Default Home Launcher */}
+        <section className="bg-[#14181B] border border-white/[0.08] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[#ECEEF0] flex items-center gap-2">
+                <Smartphone className="w-4 h-4 tac-accent-text shrink-0" />
+                แอปจริงที่ติดตั้งในจอแอนดรอย
+              </h3>
+              <p className="text-xs text-[#939CA5] mt-0.5 leading-relaxed">
+                {nativeCaps.isNative
+                  ? 'สแกนแอปในจอรถเพื่อกดเปิดตรงหรือปักหมุดขึ้นหน้าหลัก Vanguard'
+                  : 'เมื่อติดตั้งเป็น .APK จะดึงรายชื่อแอปจริงในจอรถและตั้งเป็นหน้าโฮมเริ่มต้นได้จากที่นี่'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              disabled={!nativeCaps.isNative || scanningApps}
+              onClick={() => void handleScanInstalledApps()}
+              className="min-h-[42px] px-3 rounded-lg bg-[#1B2025] border tac-accent-border text-xs font-medium tac-accent-text flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${scanningApps ? 'animate-spin' : ''}`} />
+              สแกนแอปในเครื่อง
+            </button>
+            <button
+              type="button"
+              disabled={!nativeCaps.isNative}
+              onClick={onOpenDefaultLauncher}
+              className="min-h-[42px] px-3 rounded-lg bg-[#1B2025] border border-white/10 text-xs font-medium text-[#ECEEF0] hover:border-white/25 flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Home className="w-3.5 h-3.5 tac-accent-text" />
+              {nativeCaps.isDefaultLauncher ? 'เป็นหน้าโฮมแล้ว' : 'ตั้งเป็นหน้าโฮม'}
+            </button>
+            <button
+              type="button"
+              disabled={!nativeCaps.isNative}
+              onClick={onOpenSystemSettings}
+              className="min-h-[42px] px-3 rounded-lg bg-[#1B2025] border border-white/10 text-xs font-medium text-[#ECEEF0] hover:border-white/25 flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              ตั้งค่า Android
+            </button>
+          </div>
+
+          {installedApps.length > 0 && (
+            <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06] rounded-lg bg-[#0B0D0F] border border-white/[0.06] px-3">
+              {installedApps.map((pkg) => {
+                const pinned = apps.some((a) => a.packageName === pkg.packageName);
+                return (
+                  <div key={pkg.packageName} className="flex items-center justify-between gap-2 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[#ECEEF0] truncate">{pkg.label}</div>
+                      <div className="text-[10px] font-mono text-[#66707A] truncate">
+                        {pkg.packageName}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onLaunchInstalledApp(pkg.packageName, pkg.label)}
+                        aria-label={`เปิด ${pkg.label}`}
+                        className="min-h-[34px] px-2.5 rounded-md bg-[#1B2025] border border-white/10 text-[11px] text-[#ECEEF0] flex items-center gap-1 cursor-pointer"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        เปิด
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pinned}
+                        onClick={() => handlePinInstalledApp(pkg)}
+                        className="min-h-[34px] px-2.5 rounded-md border text-[11px] font-medium disabled:opacity-50 tac-accent-soft-bg tac-accent-border tac-accent-text cursor-pointer"
+                      >
+                        {pinned ? 'ปักแล้ว' : 'ปักหมุด'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* RIGHT: APK Builder + Boot Logo Settings + Real Cache Manager + Backup + Verified Android ADB Debloat Guide */}

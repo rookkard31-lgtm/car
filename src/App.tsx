@@ -27,6 +27,19 @@ import {YouTubeView} from './components/YouTubeView';
 import {useLauncherState} from './hooks/useLauncherState';
 import type {LauncherApp, ViewId} from './types/launcher';
 import {audioEngine} from './utils/audioEngine';
+import {
+  WEB_FALLBACK_CAPABILITIES,
+  getNativeCapabilities,
+  launchInstalledApp,
+  openAudioEffectPanel,
+  openDefaultLauncherSettings,
+  openSystemSettings,
+  requestOverlayPermission,
+  requestWriteSettingsPermission,
+  syncSystemAudio,
+  syncSystemDimmer,
+  type NativeCapabilities,
+} from './utils/nativeBridge';
 
 const NAV_ITEMS: Array<{id: ViewId; label: string; icon: typeof Home}> = [
   {id: 'home', label: 'หน้าหลัก', icon: Home},
@@ -69,11 +82,46 @@ export default function App() {
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [pipOpen, setPipOpen] = useState<boolean>(false);
   const [audioOnlyMode, setAudioOnlyMode] = useState<boolean>(false);
+  const [nativeCaps, setNativeCaps] = useState<NativeCapabilities>(WEB_FALLBACK_CAPABILITIES);
+  const [overlayEnabled, setOverlayEnabled] = useState<boolean>(true);
 
-  // Sync audio parameters live into the Web Audio API DSP chain
+  const refreshNativeCapabilities = () => {
+    void getNativeCapabilities().then((caps) => {
+      setNativeCaps(caps);
+    });
+  };
+
+  // Detect native Android capabilities on boot and whenever returning from Android Settings
+  useEffect(() => {
+    refreshNativeCapabilities();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshNativeCapabilities();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Sync audio parameters live into Web Audio API DSP chain & Android system audio
   useEffect(() => {
     audioEngine.applySettings(audio);
+    void syncSystemAudio(audio);
   }, [audio]);
+
+  // Sync dimmer overlay & backlight brightness live into Android system service
+  useEffect(() => {
+    void syncSystemDimmer(dimmer, overlayEnabled).then((res) => {
+      if (res) {
+        setNativeCaps((prev) => ({
+          ...prev,
+          overlayGranted: res.overlayGranted,
+          writeSettingsGranted: res.writeSettingsGranted,
+          overlayActive: res.overlayActive,
+        }));
+      }
+    });
+  }, [dimmer, overlayEnabled]);
 
   // Wake stealth screen on Escape / Space key for bench testing
   useEffect(() => {
@@ -95,6 +143,20 @@ export default function App() {
   const handleLaunchApp = (app: LauncherApp) => {
     if (app.actionType === 'internal') {
       setActiveView(app.target as ViewId);
+      return;
+    }
+    if (nativeCaps.isNative && app.packageName) {
+      void launchInstalledApp(app.packageName).then((launched) => {
+        if (launched) {
+          showToast(`เปิด ${app.name}`);
+        } else if (app.actionType === 'intent') {
+          window.location.href = app.target;
+          showToast(`ไม่พบแอป ${app.name} (${app.packageName})`);
+        } else {
+          window.open(app.target, '_blank', 'noopener,noreferrer');
+          showToast(`เปิด ${app.name}`);
+        }
+      });
       return;
     }
     if (app.actionType === 'intent') {
@@ -208,16 +270,23 @@ export default function App() {
         {activeView === 'audio' && (
           <AudioDSPView
             audio={audio}
+            nativeCaps={nativeCaps}
             isTestTonePlaying={isTestTonePlaying}
             onUpdateAudio={(patch) => setAudio((prev) => ({...prev, ...patch}))}
             onToggleTestTone={handleToggleTestTone}
+            onOpenAudioPanel={() => void openAudioEffectPanel()}
           />
         )}
 
         {activeView === 'dimmer' && (
           <DimmerView
             dimmer={dimmer}
+            nativeCaps={nativeCaps}
+            overlayEnabled={overlayEnabled}
             onUpdateDimmer={(patch) => setDimmer((prev) => ({...prev, ...patch}))}
+            onToggleOverlayEnabled={() => setOverlayEnabled((v) => !v)}
+            onRequestOverlayPermission={() => void requestOverlayPermission()}
+            onRequestWriteSettingsPermission={() => void requestWriteSettingsPermission()}
           />
         )}
 
@@ -225,9 +294,17 @@ export default function App() {
           <AppsManagerView
             apps={apps}
             boot={boot}
+            nativeCaps={nativeCaps}
             onUpdateApps={setApps}
             onUpdateBoot={(patch) => setBoot((prev) => ({...prev, ...patch}))}
             onPreviewBoot={() => setShowBoot(true)}
+            onOpenDefaultLauncher={() => void openDefaultLauncherSettings()}
+            onOpenSystemSettings={() => void openSystemSettings()}
+            onLaunchInstalledApp={(pkg, label) => {
+              void launchInstalledApp(pkg).then((ok) => {
+                showToast(ok ? `เปิด ${label}` : `เปิด ${label} ไม่สำเร็จ`);
+              });
+            }}
             getStorageUsageBytes={getStorageUsageBytes}
             onClearCaches={clearCaches}
             onResetDefaults={resetAllDefaults}
